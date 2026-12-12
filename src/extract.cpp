@@ -1,5 +1,4 @@
 #include <acul/io/fs/file.hpp>
-#include <acul/io/fs/path.hpp>
 #include <acul/io/path.hpp>
 #include <acul/log.hpp>
 #include <aecl/image/export.hpp>
@@ -12,8 +11,7 @@
 
 namespace
 {
-    template <typename T>
-    acul::unique_ptr<T> find_block(const umbf::ReadDescriptor &file, u32 signature)
+    template <typename T> acul::unique_ptr<T> find_block(const umbf::read_descriptor &file, u32 signature)
     {
         for (auto block = file.begin(); block != file.end(); ++block)
         {
@@ -25,19 +23,19 @@ namespace
         return nullptr;
     }
 
-    aecl::Asset read_resource(const umbf::ReadDescriptor &source, const umbf::Header &header,
-                              const umbf::BlockRange &range)
+    aecl::asset read_resource(const umbf::read_descriptor &source, const umbf::header &header,
+                              const umbf::block_range &range)
     {
-        aecl::Asset destination;
+        aecl::asset destination;
         destination.header = header;
-        auto block = umbf::BlockIterator(source, range.first_block);
+        auto block = umbf::block_iterator(source, range.first_block);
         for (u32 index = 0u; index < range.block_count && block != source.end(); ++index, ++block)
             destination.blocks.push_back(umbf::get_block(block));
         return destination;
     }
 } // namespace
 
-bool extract_raw(const umbf::ReadDescriptor &file, const acul::string &output)
+bool extract_raw(const umbf::read_descriptor &file, const acul::string &output)
 {
     auto block = file.begin();
     while (block != file.end() && block->signature != umbf::sign_block::raw) ++block;
@@ -49,62 +47,57 @@ bool extract_raw(const umbf::ReadDescriptor &file, const acul::string &output)
     return acul::fs::write_binary(output, block->data, block->size);
 }
 
-bool save_image(const acul::string &output, const umbf::Image2D &image)
+bool save_image(const acul::string &output, const umbf::image2d &image)
 {
     assert(image.pixels);
-    switch (aecl::image::get_type_by_extension(acul::fs::get_extension(output)))
+    switch (aecl::image::get_type_by_extension(acul::get_extension(output)))
     {
-        case aecl::image::Type::bmp:
+        case aecl::image::type::bmp:
         {
-            aecl::image::bmp::Params bp(image);
-            return aecl::image::bmp::save(output, bp);
+            aecl::image::bmp::params bmp_params(image);
+            return aecl::image::bmp::save(output, bmp_params);
         }
-        case aecl::image::Type::gif:
+        case aecl::image::type::gif:
         {
-            aecl::image::gif::Params gp({image});
-            return aecl::image::gif::save(output, gp);
+            aecl::image::gif::params g_params({image});
+            return aecl::image::gif::save(output, g_params);
         }
-        case aecl::image::Type::hdr:
+        case aecl::image::type::hdr:
         {
-            aecl::image::hdr::Params hp(image);
-            return aecl::image::hdr::save(output, hp);
+            aecl::image::hdr::params hdr_params(image);
+            return aecl::image::hdr::save(output, hdr_params);
         }
-        case aecl::image::Type::heif:
+        case aecl::image::type::jpeg:
         {
-            aecl::image::heif::Params hp(image);
-            return aecl::image::heif::save(output, hp);
+            aecl::image::jpeg::params jpeg_params(image);
+            return aecl::image::jpeg::save(output, jpeg_params);
         }
-        case aecl::image::Type::jpeg:
+        case aecl::image::type::openexr:
         {
-            aecl::image::jpeg::Params jp(image);
-            return aecl::image::jpeg::save(output, jp);
+            aecl::image::openexr::params open_exr_params({image});
+            return aecl::image::openexr::save(output, open_exr_params, 2);
         }
-        case aecl::image::Type::openexr:
+        case aecl::image::type::png:
         {
-            aecl::image::openexr::Params op({image});
-            return aecl::image::openexr::save(output, op, 2);
+            aecl::image::png::params png_params(image);
+            return aecl::image::png::save(output, png_params, 1);
         }
-        case aecl::image::Type::png:
+        case aecl::image::type::targa:
         {
-            aecl::image::png::Params pp(image);
-            return aecl::image::png::save(output, pp, 1);
+            aecl::image::targa::params targa_params(image);
+            return aecl::image::targa::save(output, targa_params);
         }
-        case aecl::image::Type::targa:
+        case aecl::image::type::tiff:
         {
-            aecl::image::targa::Params tp(image);
-            return aecl::image::targa::save(output, tp);
+            aecl::image::tiff::params tiff_params({image});
+            return aecl::image::tiff::save(output, tiff_params, 1);
         }
-        case aecl::image::Type::tiff:
+        case aecl::image::type::webp:
         {
-            aecl::image::tiff::Params tp({image});
-            return aecl::image::tiff::save(output, tp, 1);
+            aecl::image::webp::params webp_params(image);
+            return aecl::image::webp::save(output, webp_params);
         }
-        case aecl::image::Type::webp:
-        {
-            aecl::image::webp::Params wp(image);
-            return aecl::image::webp::save(output, wp);
-        }
-        case aecl::image::Type::umbf:
+        case aecl::image::type::umbf:
             LOG_ERROR("can't extract to self format");
             return false;
         default:
@@ -113,9 +106,9 @@ bool save_image(const acul::string &output, const umbf::Image2D &image)
     }
 }
 
-bool extract_image(const umbf::ReadDescriptor &file, const acul::string &output)
+bool extract_image(const umbf::read_descriptor &file, const acul::string &output)
 {
-    auto image = find_block<umbf::Image2D>(file, umbf::sign_block::image);
+    auto image = find_block<umbf::image2d>(file, umbf::sign_block::image);
     if (!image)
     {
         LOG_ERROR("failed to find image meta");
@@ -124,22 +117,22 @@ bool extract_image(const umbf::ReadDescriptor &file, const acul::string &output)
     return save_image(output, *image);
 }
 
-bool extract_scene(const umbf::ReadDescriptor &file, const acul::string &output)
+bool extract_scene(const umbf::read_descriptor &file, const acul::string &output)
 {
-    auto objects = find_block<umbf::ObjectList>(file, umbf::sign_block::scene_objects_list);
-    auto images = find_block<umbf::ImageList>(file, umbf::sign_block::images_list);
-    auto materials = find_block<umbf::MaterialList>(file, umbf::sign_block::materials_list);
+    auto objects = find_block<umbf::scene::object_list>(file, umbf::sign_block::objects_list);
+    auto images = find_block<umbf::image_list>(file, umbf::sign_block::images_list);
+    auto materials = find_block<umbf::material_list>(file, umbf::sign_block::materials_list);
     if (!objects || !images || !materials)
     {
         LOG_ERROR("failed to find scene meta");
         return false;
     }
-    auto extension = acul::fs::get_extension(output);
-    aecl::scene::IExporter *exporter;
+    auto extension = acul::get_extension(output);
+    aecl::scene::exporter *exporter;
     if (extension == ".obj")
     {
-        auto *obj = acul::alloc<aecl::scene::obj::Exporter>(output);
-        obj->obj_flags = aecl::scene::obj::ObjExportFlagBits::object_policy_objects;
+        auto *obj = acul::alloc<aecl::scene::obj::exporter>(output);
+        obj->mesh_policy = aecl::scene::obj::export_mesh_policy::objects;
         exporter = obj;
     }
     else
@@ -147,15 +140,15 @@ bool extract_scene(const umbf::ReadDescriptor &file, const acul::string &output)
         return false;
     }
 
-    exporter->mesh_flags = aecl::scene::MeshExportFlagBits::export_normals | aecl::scene::MeshExportFlagBits::export_uv;
-    exporter->material_flags = aecl::scene::MaterialExportFlags::texture_origin;
-    const umbf::Header object_header{file.file->vendor_sign, file.file->vendor_version, file.file->spec_version,
+    exporter->mesh_flags = aecl::scene::mesh_export_flags::export_normals | aecl::scene::mesh_export_flags::export_uv;
+    exporter->material_flags = aecl::scene::material_export_flags::texture_origin;
+    const umbf::header object_header{file.file->vendor_sign, file.file->vendor_version, file.file->spec_version,
                                      umbf::sign_block::format::none};
     for (const auto &entry : objects->objects)
     {
         auto data = read_resource(file, object_header, entry);
         if (data.blocks.empty()) continue;
-        exporter->objects.push_back(std::move(data));
+        exporter->objects.push_back(acul::move(data));
     }
 
     exporter->textures.reserve(images->images.size());
@@ -171,7 +164,7 @@ bool extract_scene(const umbf::ReadDescriptor &file, const acul::string &output)
     return success;
 }
 
-bool extract_library_node(umbf::Library::Node &node, const acul::path &parent, const umbf::ReadDescriptor &owner)
+bool extract_library_node(umbf::library::node &node, const acul::path &parent, const umbf::read_descriptor &owner)
 {
     acul::path path = parent / node.name;
     acul::string str = path.str();
@@ -181,7 +174,7 @@ bool extract_library_node(umbf::Library::Node &node, const acul::path &parent, c
         auto cdr = acul::fs::create_directory(str.c_str());
         if (cdr.state != ACUL_OP_SUCCESS)
         {
-            LOG_ERROR("failed to create directory. Error code: 0x%" PRIx64, static_cast<u64>(cdr));
+            LOG_ERROR("failed to create directory. error code: 0x%" PRIx64, static_cast<u64>(cdr));
             return false;
         }
         for (auto &child : node.children)
@@ -190,7 +183,7 @@ bool extract_library_node(umbf::Library::Node &node, const acul::path &parent, c
     else
     {
         LOG_INFO("extracting: %s", str.c_str());
-        umbf::BlockIterator block(owner, node.index);
+        umbf::block_iterator block(owner, node.index);
         if (!block) return false;
         switch (block->signature)
         {
@@ -210,9 +203,9 @@ bool extract_library_node(umbf::Library::Node &node, const acul::path &parent, c
     return true;
 }
 
-bool extract_library(const umbf::ReadDescriptor &file, const acul::string &output)
+bool extract_library(const umbf::read_descriptor &file, const acul::string &output)
 {
-    auto library = find_block<umbf::Library>(file, umbf::sign_block::library);
+    auto library = find_block<umbf::library>(file, umbf::sign_block::library);
     if (!library)
     {
         LOG_ERROR("failed to find library meta");
@@ -229,11 +222,11 @@ bool extract_library(const umbf::ReadDescriptor &file, const acul::string &outpu
 
 bool extract_file(const acul::string &input, const acul::string &output)
 {
-    umbf::ReadDescriptor file;
+    umbf::read_descriptor file;
     auto res = umbf::create_read_descriptor(input, file);
     if (!res.success())
     {
-        LOG_ERROR("failed to load file. Error code: 0x%" PRIx64, static_cast<u64>(res));
+        LOG_ERROR("failed to load file. error code: 0x%" PRIx64, static_cast<u64>(res));
         return false;
     }
     bool ret = false;

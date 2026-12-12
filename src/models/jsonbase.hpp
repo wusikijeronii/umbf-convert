@@ -1,5 +1,4 @@
-#ifndef ASSETTOOL_MODELS_BASE
-#define ASSETTOOL_MODELS_BASE
+#pragma once
 
 #include <acul/string/string.hpp>
 #include <rapidjson/document.h>
@@ -7,7 +6,7 @@
 
 namespace models
 {
-    class JsonBase
+    class json_base
     {
     public:
         bool deserialize_from_file(const acul::string &path, rapidjson::Document &object);
@@ -44,5 +43,3 @@ namespace models
     u32 get_format_field(const rapidjson::Value &obj, const char *key);
 
 } // namespace models
-
-#endif

@@ -32,7 +32,7 @@ IndentCaseLabels: true
 SpaceBeforeParens: ControlStatements
 SpacesInParentheses: false
 SpacesInAngles: false
-AlwaysBreakTemplateDeclarations: true
+BreakTemplateDeclarations: MultiLine
 IndentPPDirectives: BeforeHash
 TabWidth: 4
 UseTab: Never

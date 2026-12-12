@@ -10,32 +10,32 @@
 #include "extract.hpp"
 #include "show.hpp"
 
-enum class ArgsCommand
+enum class args_command
 {
-    None,
-    Show,
-    Extract,
-    Convert
+    none,
+    show,
+    extract,
+    convert
 };
 
-enum class ConvertFormat
+enum class convert_format
 {
-    Raw,
-    Json,
-    Image,
-    Scene
+    raw,
+    json,
+    image,
+    scene
 };
 
-struct Args
+struct args_t
 {
-    ArgsCommand command = ArgsCommand::None;
+    args_command command = args_command::none;
     acul::string input, output, work_dir;
     bool compressed = false;
     bool recursive = false;
-    ConvertFormat format = ConvertFormat::Raw;
+    convert_format format = convert_format::raw;
 };
 
-void parse_show_command(Args &args, args::Subparser &parser)
+void parse_show_command(args_t &args, args::Subparser &parser)
 {
     args::HelpFlag help(parser, "help", "Show help", {'h', "help"});
     args::ValueFlag<std::string> input(parser, "path", "Input file", {'i', "input"}, args::Options::Required);
@@ -43,7 +43,7 @@ void parse_show_command(Args &args, args::Subparser &parser)
     args.input = args::get(input).c_str();
 }
 
-void parse_extract_command(Args &args, args::Subparser &parser)
+void parse_extract_command(args_t &args, args::Subparser &parser)
 {
     args::HelpFlag help(parser, "help", "Show help", {'h', "help"});
     args::ValueFlag<std::string> input(parser, "path", "Input file", {'i', "input"}, args::Options::Required);
@@ -53,14 +53,7 @@ void parse_extract_command(Args &args, args::Subparser &parser)
     args.output = args::get(output).c_str();
 }
 
-struct __long
-{
-    char *__data;
-    size_t __size;
-    size_t padding;
-};
-
-void parse_convert_command(Args &args, args::Subparser &parser)
+void parse_convert_command(args_t &args, args::Subparser &parser)
 {
     args::HelpFlag help(parser, "help", "Show help", {'h', "help"});
     args::ValueFlag<std::string> input(parser, "path", "Input file", {'i', "input"}, args::Options::Required);
@@ -76,15 +69,15 @@ void parse_convert_command(Args &args, args::Subparser &parser)
     std::string values[] = {"raw", "json", "image", "scene"};
     auto it = std::find(std::begin(values), std::end(values), args::get(format));
     if (it == std::end(values)) throw args::ValidationError("Invalid format");
-    args.format = static_cast<ConvertFormat>(std::distance(std::begin(values), it));
+    args.format = static_cast<convert_format>(std::distance(std::begin(values), it));
     args.work_dir = work_dir ? acul::string(args::get(work_dir).c_str()) : acul::path(args.input).parent_path().str();
     args.compressed = args::get(compressed);
     args.recursive = args::get(recursive);
 }
 
-bool parse_args(int argc, char **argv, Args &args)
+bool parse_args(int argc, char **argv, args_t &args)
 {
-    args::ArgumentParser parser("UMBF Tool");
+    args::ArgumentParser parser("umbf-convert");
     args::Group commands(parser, "Commands:", args::Group::Validators::Xor);
     args::Command show(commands, "show", "Show UMBF file info",
                        [&](args::Subparser &parser) { parse_show_command(args, parser); });
@@ -102,37 +95,37 @@ bool parse_args(int argc, char **argv, Args &args)
     }
     catch (const args::Help &)
     {
-        std::cout << parser;
+        acul::cout << parser;
         return true;
     }
     catch (const args::ParseError &e)
     {
-        std::cerr << e.what() << std::endl;
+        acul::cerr << e.what() << '\n';
         return false;
     }
     catch (const args::ValidationError &e)
     {
-        std::cerr << "Invalid usage.\nUse --help for usage information.\n";
+        acul::cerr << "Invalid usage.\nUse --help for usage information.\n";
         return false;
     }
 
     if (version)
     {
-        std::cout << "Version: 1.0.0" << std::endl;
+        acul::cout << "Version: 1.0.0\n";
         return true;
     }
 
-    if (show) args.command = ArgsCommand::Show;
-    else if (extract) args.command = ArgsCommand::Extract;
-    else if (convert) args.command = ArgsCommand::Convert;
+    if (show) args.command = args_command::show;
+    else if (extract) args.command = args_command::extract;
+    else if (convert) args.command = args_command::convert;
     return true;
 }
 
 int main(int argc, char **argv)
 {
-    Args args;
+    args_t args;
     if (!parse_args(argc, argv, args)) return 1;
-    if (args.command == ArgsCommand::None) return 0;
+    if (args.command == args_command::none) return 0;
 
     acul::task::service_dispatch sd;
     sd.run();
@@ -149,7 +142,7 @@ int main(int argc, char **argv)
     auto *umbf_log = log_service->add_logger<acul::log::console_logger>("umbf");
     umbf_log->set_pattern("[umbf] %(message)\n");
     umbf::attach_logger(log_service, umbf_log);
-    umbf::registry::HashResolver meta_resolver;
+    umbf::registry::hashmap_resolver meta_resolver;
     umbf::insert_default_block_streams(meta_resolver);
     umbf::insert_image_streams(meta_resolver);
     umbf::insert_material_streams(meta_resolver);
@@ -162,35 +155,35 @@ int main(int argc, char **argv)
     {
         switch (args.command)
         {
-            case ArgsCommand::Show:
+            case args_command::show:
                 success = show_file(args.input);
                 break;
-            case ArgsCommand::Extract:
+            case args_command::extract:
                 success = extract_file(args.input, args.output);
                 break;
-            case ArgsCommand::Convert:
+            case args_command::convert:
             {
                 u32 checksum = 0;
                 switch (args.format)
                 {
-                    case ConvertFormat::Raw:
+                    case convert_format::raw:
                     {
-                        umbf::WriteDescriptor file;
+                        umbf::write_descriptor file;
                         if (convert_raw(args.input, args.compressed, args.recursive, file, args.output))
                             checksum = umbf::save_file(file, args.output) ? file.file->checksum : 0;
                         break;
                     }
-                    case ConvertFormat::Image:
+                    case convert_format::image:
                     {
-                        umbf::WriteDescriptor file;
+                        umbf::write_descriptor file;
                         if (convert_image(args.input, args.compressed, file, args.output))
                             checksum = umbf::save_file(file, args.output) ? file.file->checksum : 0;
                         break;
                     }
-                    case ConvertFormat::Scene:
+                    case convert_format::scene:
                         checksum = convert_scene(args.input, args.output, args.compressed);
                         break;
-                    case ConvertFormat::Json:
+                    case convert_format::json:
                         checksum = convert_json(args.input, args.output, args.compressed, args.work_dir);
                         break;
                     default:

@@ -75,11 +75,11 @@ convert:
 ### Bundled submodules
 The following dependencies are included as git submodules and must be checked out when cloning:
 
-- [acbt](https://repos.wusikijeronii.me/app3d/acbt)
-- [acul](https://repos.wusikijeronii.me/app3d/acul)
-- [amal](https://repos.wusikijeronii.me/app3d/amal)
-- [umbf](https://repos.wusikijeronii.me/app3d/umbf)
-- [aecl](https://repos.wusikijeronii.me/app3d/aecl)
+- [acbt](https://repos.wusikijeronii.me/acbt)
+- [acul](https://repos.wusikijeronii.me/acul)
+- [amal](https://repos.wusikijeronii.me/amal)
+- [umbf](https://repos.wusikijeronii.me/umbf)
+- [aecl](https://repos.wusikijeronii.me/aecl)
 - [args](https://github.com/Taywee/args)
 
 ## License

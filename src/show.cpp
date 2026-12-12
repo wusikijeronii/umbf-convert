@@ -7,8 +7,7 @@
 
 namespace
 {
-    template <typename T>
-    acul::unique_ptr<T> find_block(const umbf::ReadDescriptor &file, u32 signature)
+    template <typename T> acul::unique_ptr<T> find_block(const umbf::read_descriptor &file, u32 signature)
     {
         for (auto block = file.begin(); block != file.end(); ++block)
         {
@@ -21,9 +20,9 @@ namespace
     }
 
     template <typename T>
-    acul::unique_ptr<T> find_block(const umbf::ReadDescriptor &file, const umbf::BlockRange &range, u32 signature)
+    acul::unique_ptr<T> find_block(const umbf::read_descriptor &file, const umbf::block_range &range, u32 signature)
     {
-        auto block = umbf::BlockIterator(file, range.first_block);
+        auto block = umbf::block_iterator(file, range.first_block);
         for (u32 index = 0u; index < range.block_count && block != file.end(); ++index, ++block)
         {
             if (block->signature != signature) continue;
@@ -35,7 +34,7 @@ namespace
     }
 } // namespace
 
-bool print_raw(const umbf::ReadDescriptor &file)
+bool print_raw(const umbf::read_descriptor &file)
 {
     auto block = file.begin();
     while (block != file.end() && block->signature != umbf::sign_block::raw) ++block;
@@ -49,16 +48,16 @@ bool print_raw(const umbf::ReadDescriptor &file)
     return true;
 }
 
-void print_image_atlas(const umbf::Atlas *atlas)
+void print_image_atlas(const umbf::atlas *atlas)
 {
     LOG_INFO("-------------atlas meta--------------");
     LOG_INFO("rects size: %zu", atlas->pack_data.size());
     LOG_INFO("padding: %d", atlas->padding);
 }
 
-bool print_image(const umbf::ReadDescriptor &file)
+bool print_image(const umbf::read_descriptor &file)
 {
-    auto image = find_block<umbf::Image2D>(file, umbf::sign_block::image);
+    auto image = find_block<umbf::image2d>(file, umbf::sign_block::image);
     if (!image)
     {
         LOG_ERROR("failed to find image meta");
@@ -79,16 +78,16 @@ bool print_image(const umbf::ReadDescriptor &file)
     LOG_INFO("size: %" PRIu64, image->size());
     acul::release(image->pixels);
 
-    if (auto atlas = find_block<umbf::Atlas>(file, umbf::sign_block::image_atlas)) print_image_atlas(atlas.get());
+    if (auto atlas = find_block<umbf::atlas>(file, umbf::sign_block::atlas)) print_image_atlas(atlas.get());
 
     return true;
 }
 
-bool print_scene(const umbf::ReadDescriptor &file)
+bool print_scene(const umbf::read_descriptor &file)
 {
-    auto objects = find_block<umbf::ObjectList>(file, umbf::sign_block::scene_objects_list);
-    auto textures = find_block<umbf::ImageList>(file, umbf::sign_block::images_list);
-    auto materials = find_block<umbf::MaterialList>(file, umbf::sign_block::materials_list);
+    auto objects = find_block<umbf::scene::object_list>(file, umbf::sign_block::objects_list);
+    auto textures = find_block<umbf::image_list>(file, umbf::sign_block::images_list);
+    auto materials = find_block<umbf::material_list>(file, umbf::sign_block::materials_list);
     if (!objects || !textures || !materials)
     {
         LOG_ERROR("failed to find scene meta");
@@ -99,7 +98,7 @@ bool print_scene(const umbf::ReadDescriptor &file)
     u64 i = 0u;
     for (const auto &entry : objects->objects)
     {
-        auto object = find_block<umbf::ObjectInfo>(file, entry, umbf::sign_block::object_info);
+        auto object = find_block<umbf::scene::object_info>(file, entry, umbf::sign_block::object_info);
         if (!object) continue;
         LOG_INFO("-------------------------------------");
         LOG_INFO("object: #%" PRIu64, i++);
@@ -110,17 +109,15 @@ bool print_scene(const umbf::ReadDescriptor &file)
     LOG_INFO("------------textures info------------");
     LOG_INFO("textures size: %zu", textures->images.size());
     i = 0u;
-    for (const auto &entry : textures->images)
-        LOG_INFO("#%" PRIu64 " | file: %08x", i++, entry.header.type_sign);
+    for (const auto &entry : textures->images) LOG_INFO("#%" PRIu64 " | file: %08x", i++, entry.header.type_sign);
     LOG_INFO("-----------materials info------------");
     LOG_INFO("materials size: %zu", materials->materials.size());
     i = 0u;
-    for (const auto &entry : materials->materials)
-        LOG_INFO("#%" PRIu64 " | file: %08x", i++, entry.header.type_sign);
+    for (const auto &entry : materials->materials) LOG_INFO("#%" PRIu64 " | file: %08x", i++, entry.header.type_sign);
     return true;
 }
 
-bool print_target(const umbf::ReadDescriptor &file)
+bool print_target(const umbf::read_descriptor &file)
 {
     if (file.file->vendor_sign != UMBF_VENDOR_ID || file.file->type_sign != umbf::sign_block::format::target)
     {
@@ -128,7 +125,7 @@ bool print_target(const umbf::ReadDescriptor &file)
         return false;
     }
 
-    auto target = find_block<umbf::Target>(file, umbf::sign_block::target);
+    auto target = find_block<umbf::target>(file, umbf::sign_block::target);
     if (!target)
     {
         LOG_ERROR("failed to find target meta");
@@ -146,21 +143,21 @@ bool print_target(const umbf::ReadDescriptor &file)
     return true;
 }
 
-bool print_material(const umbf::ReadDescriptor &file)
+bool print_material(const umbf::read_descriptor &file)
 {
     if (file.file->vendor_sign != UMBF_VENDOR_ID || file.file->type_sign != umbf::sign_block::format::material)
     {
         LOG_ERROR("unsupported file type: %x", file.file->type_sign);
         return false;
     }
-    auto material = find_block<umbf::Material>(file, umbf::sign_block::material);
+    auto material = find_block<umbf::material>(file, umbf::sign_block::material);
     if (!material)
     {
         LOG_ERROR("failed to find material meta");
         return false;
     }
     LOG_INFO("------------material meta--------------");
-    auto textures = find_block<umbf::ImageList>(file, umbf::sign_block::images_list);
+    auto textures = find_block<umbf::image_list>(file, umbf::sign_block::images_list);
     LOG_INFO("textures size: %zu", textures ? textures->images.size() : 0u);
     LOG_INFO("albedo:");
     LOG_INFO("   rgb: %f %f %f", material->albedo.rgb.x, material->albedo.rgb.y, material->albedo.rgb.z);
@@ -169,7 +166,7 @@ bool print_material(const umbf::ReadDescriptor &file)
     return true;
 }
 
-void print_file_hierarchy(const umbf::Library::Node &node, int depth = 0, const acul::string &prefix = "")
+void print_file_hierarchy(const umbf::library::node &node, int depth = 0, const acul::string &prefix = "")
 {
     if (depth == 0 && !node.name.empty() && node.name != ".") LOG_INFO("| %s", node.name.c_str());
     else
@@ -182,14 +179,14 @@ void print_file_hierarchy(const umbf::Library::Node &node, int depth = 0, const 
                              i == node.children.size() - 1 ? prefix + (depth > 0 ? "      " : "") : newPrefix);
 }
 
-bool print_library(const umbf::ReadDescriptor &file)
+bool print_library(const umbf::read_descriptor &file)
 {
     if (file.file->vendor_sign != UMBF_VENDOR_ID || file.file->type_sign != umbf::sign_block::format::library)
     {
         LOG_ERROR("unsupported file type: %x", file.file->type_sign);
         return false;
     }
-    auto library = find_block<umbf::Library>(file, umbf::sign_block::library);
+    auto library = find_block<umbf::library>(file, umbf::sign_block::library);
     if (!library)
     {
         LOG_ERROR("failed to find library meta");
@@ -206,11 +203,11 @@ bool print_library(const umbf::ReadDescriptor &file)
 
 bool show_file(const acul::string &path)
 {
-    umbf::ReadDescriptor file;
+    umbf::read_descriptor file;
     acul::op_result res = umbf::create_read_descriptor(path, file);
     if (!res.success())
     {
-        LOG_ERROR("failed to load file. Error code: 0x%016" PRIx64, static_cast<u64>(res));
+        LOG_ERROR("failed to load file. error code: 0x%016" PRIx64, static_cast<u64>(res));
         return false;
     }
     LOG_INFO("vendor sign: %x", file.file->vendor_sign);

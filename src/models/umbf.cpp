@@ -4,13 +4,13 @@
 
 namespace models
 {
-    bool UMBFRoot::deserialize_object(const rapidjson::Value &obj)
+    bool umbf_root::deserialize_object(const rapidjson::Value &obj)
     {
         try
         {
             type_sign = get_format_field(obj, "type");
         }
-        catch (const std::exception &e)
+        catch (const acul::std_exception &e)
         {
             LOG_ERROR("info header deserialization error: %s", e.what());
             return false;
@@ -18,7 +18,7 @@ namespace models
         return true;
     }
 
-    bool Image::deserialize_object(const rapidjson::Value &obj)
+    bool image::deserialize_object(const rapidjson::Value &obj)
     {
         try
         {
@@ -29,10 +29,10 @@ namespace models
                 switch (_signature)
                 {
                     case umbf::sign_block::image:
-                        _serializer = acul::make_shared<IPath>(umbf::sign_block::format::image);
+                        _serializer = acul::make_shared<i_path>(umbf::sign_block::format::image);
                         break;
-                    case umbf::sign_block::image_atlas:
-                        _serializer = acul::make_shared<Atlas>();
+                    case umbf::sign_block::atlas:
+                        _serializer = acul::make_shared<atlas>();
                         break;
                     default:
                         throw acul::runtime_error("unsupported texture type");
@@ -41,41 +41,41 @@ namespace models
             else LOG_INFO("texture already deserialized");
             return _serializer->deserialize_object(obj);
         }
-        catch (const std::exception &e)
+        catch (const acul::std_exception &e)
         {
             LOG_ERROR("image deserialization error: %s", e.what());
             return false;
         }
     }
 
-    bool IPath::deserialize_object(const rapidjson::Value &obj)
+    bool i_path::deserialize_object(const rapidjson::Value &obj)
     {
         try
         {
             _path = get_field<acul::string>(obj, "path");
         }
-        catch (const std::exception &e)
+        catch (const acul::std_exception &e)
         {
-            LOG_ERROR("IPath deserialization error: %s", e.what());
+            LOG_ERROR("i_path deserialization error: %s", e.what());
             return false;
         }
         return true;
     }
 
-    bool Atlas::deserialize_object(const rapidjson::Value &obj)
+    bool atlas::deserialize_object(const rapidjson::Value &obj)
     {
         try
         {
             _bytes_per_channel = get_field<int>(obj, "bytesPerChannel");
-            _type = get_field<umbf::ImageFormat::Type::enum_type>(obj, "format");
+            _type = get_field<umbf::image_type>(obj, "format");
             for (const auto &image : get_field<rapidjson::Value::ConstArray>(obj, "images"))
             {
-                acul::shared_ptr<IPath> texture = acul::make_shared<IPath>(umbf::sign_block::format::image);
+                acul::shared_ptr<i_path> texture = acul::make_shared<i_path>(umbf::sign_block::format::image);
                 if (!texture->deserialize_object(image)) throw acul::runtime_error("failed to deserialize image");
                 _images.push_back(texture);
             }
         }
-        catch (const std::exception &e)
+        catch (const acul::std_exception &e)
         {
             LOG_ERROR("image atlas deserialization error: %s", e.what());
             return false;
@@ -83,25 +83,25 @@ namespace models
         return true;
     }
 
-    bool Material::deserialize_object(const rapidjson::Value &obj)
+    bool material::deserialize_object(const rapidjson::Value &obj)
     {
         try
         {
             for (const auto &texture : get_field<rapidjson::Value::ConstArray>(obj, "textures"))
             {
                 u32 tex_type = get_format_field(texture, "type");
-                acul::shared_ptr<UMBFRoot> asset;
+                acul::shared_ptr<umbf_root> asset;
                 switch (tex_type)
                 {
                     case umbf::sign_block::format::image:
                     {
-                        acul::shared_ptr<Image> textureAsset = acul::make_shared<Image>();
+                        acul::shared_ptr<image> textureAsset = acul::make_shared<image>();
                         if (textureAsset->deserialize_object(texture)) asset = textureAsset;
                         break;
                     }
                     case umbf::sign_block::format::target:
                     {
-                        acul::shared_ptr<Target> textureAsset = acul::make_shared<Target>();
+                        acul::shared_ptr<target> textureAsset = acul::make_shared<target>();
                         if (textureAsset->deserialize_object(texture)) asset = textureAsset;
                         break;
                     }
@@ -118,7 +118,7 @@ namespace models
             }
             parse_node_info(obj["albedo"], _albedo_node);
         }
-        catch (const std::exception &e)
+        catch (const acul::std_exception &e)
         {
             LOG_ERROR("material deserialization error: %s", e.what());
             return false;
@@ -126,21 +126,21 @@ namespace models
         return true;
     }
 
-    void Material::parse_node_info(const rapidjson::Value &node_info, umbf::MaterialNode &node)
+    void material::parse_node_info(const rapidjson::Value &node_info, umbf::material_node &node)
     {
         node.rgb = get_field<amal::vec3>(node_info, "rgb");
         node.textured = get_field<bool>(node_info, "textured");
         if (node.textured) node.texture_id = get_field<int>(node_info, "texture_id");
     }
 
-    bool Mesh::deserialize_object(const rapidjson::Value &obj)
+    bool mesh::deserialize_object(const rapidjson::Value &obj)
     {
         try
         {
             _path = get_field<acul::string>(obj, "path");
             _mat_id = get_field<int>(obj, "mat_id", false);
         }
-        catch (const std::exception &e)
+        catch (const acul::std_exception &e)
         {
             LOG_ERROR("mesh deserialization error: %s", e.what());
             return false;
@@ -148,34 +148,34 @@ namespace models
         return true;
     }
 
-    bool Scene::deserialize_meshes(const rapidjson::Value &obj)
+    bool scene::deserialize_meshes(const rapidjson::Value &obj)
     {
         for (auto &mesh : get_field<rapidjson::Value::ConstArray>(obj, "meshes"))
         {
-            auto mesh_asset = acul::make_shared<Mesh>();
+            auto mesh_asset = acul::make_shared<struct mesh>();
             if (!mesh_asset->deserialize_object(mesh)) return false;
             _meshes.push_back(mesh_asset);
         }
         return true;
     }
 
-    bool Scene::deserialize_textures(const rapidjson::Value &obj)
+    bool scene::deserialize_textures(const rapidjson::Value &obj)
     {
         for (const auto &texture : get_field<rapidjson::Value::ConstArray>(obj, "textures"))
         {
             u32 tex_type = get_format_field(texture, "type");
-            acul::shared_ptr<UMBFRoot> asset;
+            acul::shared_ptr<umbf_root> asset;
             switch (tex_type)
             {
                 case umbf::sign_block::format::image:
                 {
-                    acul::shared_ptr<Image> image_asset = acul::make_shared<Image>();
+                    acul::shared_ptr<image> image_asset = acul::make_shared<image>();
                     if (image_asset->deserialize_object(texture)) asset = image_asset;
                     break;
                 }
                 case umbf::sign_block::format::target:
                 {
-                    acul::shared_ptr<Target> image_asset = acul::make_shared<Target>();
+                    acul::shared_ptr<target> image_asset = acul::make_shared<target>();
                     if (image_asset->deserialize_object(texture)) asset = image_asset;
                     break;
                 }
@@ -193,24 +193,24 @@ namespace models
         return true;
     }
 
-    bool Scene::deserialize_materials(const rapidjson::Value &obj)
+    bool scene::deserialize_materials(const rapidjson::Value &obj)
     {
         for (const auto &material : get_field<rapidjson::Value::ConstArray>(obj, "materials"))
         {
             acul::string name = get_field<acul::string>(material, "name");
             u32 mat_type = get_format_field(material, "type");
-            acul::shared_ptr<UMBFRoot> asset;
+            acul::shared_ptr<umbf_root> asset;
             switch (mat_type)
             {
                 case umbf::sign_block::format::material:
                 {
-                    acul::shared_ptr<Material> material_asset = acul::make_shared<Material>();
+                    acul::shared_ptr<struct material> material_asset = acul::make_shared<struct material>();
                     if (material_asset->deserialize_object(material)) asset = material_asset;
                     break;
                 }
                 case umbf::sign_block::format::target:
                 {
-                    acul::shared_ptr<Target> material_asset = acul::make_shared<Target>();
+                    acul::shared_ptr<target> material_asset = acul::make_shared<target>();
                     if (material_asset->deserialize_object(material)) asset = material_asset;
                     break;
                 }
@@ -228,7 +228,7 @@ namespace models
         return true;
     }
 
-    bool Scene::deserialize_object(const rapidjson::Value &obj)
+    bool scene::deserialize_object(const rapidjson::Value &obj)
     {
         try
         {
@@ -236,7 +236,7 @@ namespace models
             if (!deserialize_textures(obj)) return false;
             if (!deserialize_materials(obj)) return false;
         }
-        catch (const std::exception &e)
+        catch (const acul::std_exception &e)
         {
             LOG_ERROR("asset scene deserialization error: %s", e.what());
             return false;
@@ -244,7 +244,7 @@ namespace models
         return true;
     }
 
-    bool Target::deserialize_object(const rapidjson::Value &obj)
+    bool target::deserialize_object(const rapidjson::Value &obj)
     {
         try
         {
@@ -260,7 +260,7 @@ namespace models
                 _tag = obj["tag"].GetUint();
             }
         }
-        catch (const std::exception &e)
+        catch (const acul::std_exception &e)
         {
             LOG_ERROR("target deserialization error: %s", e.what());
             return false;
@@ -268,57 +268,57 @@ namespace models
         return true;
     }
 
-    acul::shared_ptr<UMBFRoot> Library::parse_asset(const rapidjson::Value &obj, FileNode &node)
+    acul::shared_ptr<umbf_root> library::parse_asset(const rapidjson::Value &obj, file_node &node)
     {
         u32 asset_type = get_format_field(obj, "type");
         switch (asset_type)
         {
             case umbf::sign_block::format::image:
             {
-                acul::shared_ptr<Image> asset = acul::make_shared<Image>();
+                acul::shared_ptr<image> asset = acul::make_shared<image>();
                 if (!asset->deserialize_object(obj)) throw acul::runtime_error("failed to deserialize image asset");
                 return asset;
             }
             case umbf::sign_block::format::material:
             {
-                acul::shared_ptr<Material> asset = acul::make_shared<Material>();
+                acul::shared_ptr<material> asset = acul::make_shared<material>();
                 if (!asset->deserialize_object(obj)) throw acul::runtime_error("failed to deserialize material asset");
                 return asset;
             }
             case umbf::sign_block::format::scene:
             {
-                acul::shared_ptr<Scene> scene_asset = acul::make_shared<Scene>();
+                acul::shared_ptr<scene> scene_asset = acul::make_shared<scene>();
                 if (!scene_asset->deserialize_object(obj))
                     throw acul::runtime_error("failed to deserialize scene asset");
                 return scene_asset;
             }
             case umbf::sign_block::format::target:
             {
-                acul::shared_ptr<Target> target_asset = acul::make_shared<Target>();
+                acul::shared_ptr<target> target_asset = acul::make_shared<target>();
                 if (!target_asset->deserialize_object(obj))
                     throw acul::runtime_error("failed to deserialize target asset");
                 return target_asset;
             }
             case umbf::sign_block::format::library:
             {
-                acul::shared_ptr<Library> library_asset = acul::make_shared<Library>();
+                acul::shared_ptr<library> library_asset = acul::make_shared<library>();
                 if (!library_asset->deserialize_object(obj))
                     throw acul::runtime_error("failed to deserialize library asset");
                 return library_asset;
             }
             case umbf::sign_block::format::raw:
             {
-                acul::shared_ptr<IPath> raw_asset = acul::make_shared<IPath>(umbf::sign_block::format::raw);
+                acul::shared_ptr<i_path> raw_asset = acul::make_shared<i_path>(umbf::sign_block::format::raw);
                 if (!raw_asset->deserialize_object(obj)) throw acul::runtime_error("failed to deserialize raw asset");
                 return raw_asset;
             }
             default:
-                throw acul::runtime_error(acul::format("Unsupported asset type: %x", asset_type));
+                throw acul::runtime_error(acul::format("unsupported asset type: %x", asset_type));
         }
         return nullptr;
     }
 
-    bool Library::parse_file_tree(const rapidjson::Value &obj, FileNode &node)
+    bool library::parse_file_tree(const rapidjson::Value &obj, file_node &node)
     {
         try
         {
@@ -333,12 +333,12 @@ namespace models
             }
             for (const auto &child : get_field<rapidjson::Value::ConstArray>(obj, "children"))
             {
-                FileNode child_node;
+                file_node child_node;
                 if (parse_file_tree(child, child_node)) node.children.push_back(child_node);
                 else throw acul::runtime_error("failed to parse file node: " + child_node.name);
             }
         }
-        catch (const std::exception &e)
+        catch (const acul::std_exception &e)
         {
             LOG_ERROR("library deserialization error: %s", e.what());
             return false;
